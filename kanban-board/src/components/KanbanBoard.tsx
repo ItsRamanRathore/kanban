@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 // defining what a task looks like
-interface Task {
+export interface Task {
   id: string
   title: string
   description: string
@@ -13,7 +13,7 @@ interface Task {
 }
 
 // defining the columns
-interface Column {
+export interface Column {
   id: string
   title: string
   maxTasks: number
@@ -46,6 +46,59 @@ export function KanbanBoard({
   const [columns] = useState<Column[]>(initialColumns)
   const [tasks, setTasks] = useState<Task[]>(initialTasks)
   const [draggedTask, setDraggedTask] = useState<string | null>(null)
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
+  const [editForm, setEditForm] = useState<Partial<Task>>({})
+
+  // handle adding a new task
+  const handleAddTask = (columnId: string) => {
+    const newTask: Task = {
+      id: `task-${Date.now()}`,
+      title: 'New Task',
+      description: 'Click to edit description',
+      column: columnId,
+      tags: [],
+      assignee: 'UN',
+      comments: 0,
+      dueDate: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    }
+    setTasks([...tasks, newTask])
+  }
+
+  // handle editing a task
+  const handleEditTask = (task: Task) => {
+    setEditingTaskId(task.id)
+    setEditForm({
+      title: task.title,
+      description: task.description,
+      tags: task.tags,
+      assignee: task.assignee,
+      dueDate: task.dueDate
+    })
+  }
+
+  // handle saving edited task
+  const handleSaveTask = () => {
+    if (!editingTaskId) return
+    
+    setTasks(tasks.map(task => 
+      task.id === editingTaskId 
+        ? { ...task, ...editForm }
+        : task
+    ))
+    setEditingTaskId(null)
+    setEditForm({})
+  }
+
+  // handle canceling edit
+  const handleCancelEdit = () => {
+    setEditingTaskId(null)
+    setEditForm({})
+  }
+
+  // handle deleting a task
+  const handleDeleteTask = (taskId: string) => {
+    setTasks(tasks.filter(task => task.id !== taskId))
+  }
 
   // handle when user starts dragging a task
   const handleDragStart = (taskId: string) => {
@@ -206,60 +259,165 @@ export function KanbanBoard({
                   {columnTasks.map(task => (
                     <div
                       key={task.id}
-                      draggable
+                      draggable={editingTaskId !== task.id}
                       onDragStart={() => handleDragStart(task.id)}
-                      className="bg-white rounded-lg p-4 shadow-sm border border-gray-200 cursor-move hover:shadow-md transition-shadow focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="bg-white rounded-lg p-4 shadow-sm border border-gray-200 hover:shadow-md transition-shadow focus:outline-none focus:ring-2 focus:ring-blue-500"
                       role="listitem"
                       tabIndex={0}
                       aria-label={`Task: ${task.title}. ${task.description}. Assigned to ${task.assignee}. Due ${task.dueDate}`}
                     >
-                      <h3 className="font-semibold text-gray-900 mb-2 text-sm leading-snug">
-                        {task.title}
-                      </h3>
-
-                      <p className="text-xs text-gray-600 mb-3 leading-relaxed">
-                        {task.description}
-                      </p>
-
-                      <div className="flex flex-wrap gap-1.5 mb-3" role="list" aria-label="Task tags">
-                        {task.tags.map((tag, index) => (
-                          <span
-                            key={index}
-                            className="px-2 py-0.5 bg-gray-100 text-gray-700 text-xs rounded"
-                            role="listitem"
-                          >
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-
-                      <div className="flex items-center justify-between text-xs text-gray-500">
-                        <div className="flex items-center gap-2">
-                          <div 
-                            className={`w-6 h-6 rounded-full ${getAssigneeColor(task.assignee)} flex items-center justify-center text-white text-xs font-medium`}
-                            role="img"
-                            aria-label={`Assigned to ${task.assignee}`}
-                          >
-                            {task.assignee}
+                      {editingTaskId === task.id ? (
+                        // Edit mode
+                        <div className="space-y-3">
+                          <input
+                            type="text"
+                            value={editForm.title || ''}
+                            onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                            className="w-full px-2 py-1 text-sm font-semibold border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            placeholder="Task title"
+                            aria-label="Edit task title"
+                          />
+                          
+                          <textarea
+                            value={editForm.description || ''}
+                            onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                            className="w-full px-2 py-1 text-xs border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 min-h-[60px]"
+                            placeholder="Task description"
+                            aria-label="Edit task description"
+                          />
+                          
+                          <input
+                            type="text"
+                            value={editForm.tags?.join(', ') || ''}
+                            onChange={(e) => setEditForm({ ...editForm, tags: e.target.value.split(',').map(t => t.trim()).filter(t => t) })}
+                            className="w-full px-2 py-1 text-xs border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            placeholder="Tags (comma separated)"
+                            aria-label="Edit task tags"
+                          />
+                          
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={editForm.assignee || ''}
+                              onChange={(e) => setEditForm({ ...editForm, assignee: e.target.value.substring(0, 2).toUpperCase() })}
+                              className="w-20 px-2 py-1 text-xs border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                              placeholder="Assignee"
+                              maxLength={2}
+                              aria-label="Edit assignee initials"
+                            />
+                            
+                            <input
+                              type="text"
+                              value={editForm.dueDate || ''}
+                              onChange={(e) => setEditForm({ ...editForm, dueDate: e.target.value })}
+                              className="flex-1 px-2 py-1 text-xs border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                              placeholder="Due date"
+                              aria-label="Edit due date"
+                            />
                           </div>
-                          <div className="flex items-center gap-1" aria-label={`${task.comments} comments`}>
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                            </svg>
-                            <span>{task.comments}</span>
+                          
+                          <div className="flex gap-2">
+                            <button
+                              onClick={handleSaveTask}
+                              className="flex-1 px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                              aria-label="Save changes"
+                            >
+                              Save
+                            </button>
+                            <button
+                              onClick={handleCancelEdit}
+                              className="flex-1 px-3 py-1.5 text-xs font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded focus:outline-none focus:ring-2 focus:ring-gray-500"
+                              aria-label="Cancel editing"
+                            >
+                              Cancel
+                            </button>
                           </div>
                         </div>
-                        <div className="flex items-center gap-1" aria-label={`Due ${task.dueDate}`}>
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                          </svg>
-                          <span>{task.dueDate}</span>
-                        </div>
-                      </div>
+                      ) : (
+                        // View mode
+                        <>
+                          <div className="flex items-start justify-between mb-2">
+                            <h3 className="font-semibold text-gray-900 text-sm leading-snug flex-1">
+                              {task.title}
+                            </h3>
+                            <div className="flex gap-1 ml-2">
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleEditTask(task)
+                                }}
+                                className="p-1 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
+                                aria-label="Edit task"
+                                title="Edit task"
+                              >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                </svg>
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  if (confirm(`Delete task "${task.title}"?`)) {
+                                    handleDeleteTask(task.id)
+                                  }
+                                }}
+                                className="p-1 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+                                aria-label="Delete task"
+                                title="Delete task"
+                              >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                              </button>
+                            </div>
+                          </div>
+
+                          <p className="text-xs text-gray-600 mb-3 leading-relaxed">
+                            {task.description}
+                          </p>
+
+                          <div className="flex flex-wrap gap-1.5 mb-3" role="list" aria-label="Task tags">
+                            {task.tags.map((tag, index) => (
+                              <span
+                                key={index}
+                                className="px-2 py-0.5 bg-gray-100 text-gray-700 text-xs rounded"
+                                role="listitem"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+
+                          <div className="flex items-center justify-between text-xs text-gray-500">
+                            <div className="flex items-center gap-2">
+                              <div 
+                                className={`w-6 h-6 rounded-full ${getAssigneeColor(task.assignee)} flex items-center justify-center text-white text-xs font-medium`}
+                                role="img"
+                                aria-label={`Assigned to ${task.assignee}`}
+                              >
+                                {task.assignee}
+                              </div>
+                              <div className="flex items-center gap-1" aria-label={`${task.comments} comments`}>
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                                </svg>
+                                <span>{task.comments}</span>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1" aria-label={`Due ${task.dueDate}`}>
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                              </svg>
+                              <span>{task.dueDate}</span>
+                            </div>
+                          </div>
+                        </>
+                      )}
                     </div>
                   ))}
 
                   <button 
+                    onClick={() => handleAddTask(column.id)}
                     className="w-full py-3 text-sm text-gray-500 hover:text-gray-700 hover:bg-white/50 rounded-lg transition-colors flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     aria-label={`Add task to ${column.title}`}
                   >
@@ -279,4 +437,4 @@ export function KanbanBoard({
 }
 
 // Export the types for external use
-export type { Task, Column, KanbanBoardProps }
+export type { KanbanBoardProps }

@@ -1,6 +1,0 @@
-{
-  "buildCommand": "cd kanban-board && npm run build-storybook",
-  "outputDirectory": "kanban-board/storybook-static",
-  "installCommand": "cd kanban-board && npm install",
-  "framework": null
-}

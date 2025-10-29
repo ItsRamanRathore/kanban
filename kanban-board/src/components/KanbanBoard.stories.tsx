@@ -383,3 +383,35 @@ export const Tablet: Story = {
     }
   }
 }
+
+// Story: Edit and Delete functionality
+export const EditAndDelete: Story = {
+  args: {
+    initialTasks: sampleTasks.slice(0, 4),
+    showSearch: true,
+    showFilter: true
+  },
+  parameters: {
+    docs: {
+      description: {
+        story: `Demonstrates the edit and delete functionality:
+        
+        **Edit a task:**
+        - Click the pencil icon on any task card
+        - Modify title, description, tags, assignee, or due date
+        - Click "Save" to apply changes or "Cancel" to discard
+        - Task cannot be dragged while in edit mode
+        
+        **Delete a task:**
+        - Click the trash icon on any task card
+        - Confirm deletion in the dialog
+        - Task is immediately removed from the board
+        
+        **Add a task:**
+        - Click the "+ Add task" button at the bottom of any column
+        - A new task is created with default values
+        - Click the edit button to customize it`
+      }
+    }
+  }
+}
